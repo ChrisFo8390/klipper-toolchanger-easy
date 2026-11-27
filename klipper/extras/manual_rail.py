@@ -3,6 +3,7 @@
 # Copyright (C) 2019-2025  Kevin O'Connor <kevin@koconnor.net>
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
+import inspect
 import logging
 import stepper
 try:
@@ -83,7 +84,14 @@ class ManualRail:
         self.motion_queuing.note_mcu_movequeue_activity(self.next_cmd_time)
         if sync:
             self.sync_print_time()
-    def do_homing_move(self, accel):
+    def _manual_home(self, phoming, endstops, pos, speed, gcmd):
+        # Newer Kalico hands the gcode command to the homing move, Klipper and
+        # older Kalico do not take it
+        if 'gcmd' in inspect.signature(phoming.manual_home).parameters:
+            phoming.manual_home(self, endstops, pos, speed, True, True, gcmd)
+        else:
+            phoming.manual_home(self, endstops, pos, speed, True, True)
+    def do_homing_move(self, accel, gcmd=None):
         if not self.can_home:
             raise self.printer.command_error(
                 "No endstop for this manual stepper")
@@ -98,13 +106,13 @@ class ManualRail:
         self.do_set_position(forcepos)
         endstops = self.rail.get_endstops()
         phoming = self.printer.lookup_object('homing')
-        phoming.manual_home(self, endstops, pos, hi.speed, True, True)
+        self._manual_home(phoming, endstops, pos, hi.speed, gcmd)
         # Perform second home
         if hi.retract_dist:
             retract_dist = -hi.retract_dist if hi.positive_dir else hi.retract_dist
             self.do_move(hi.position_endstop + retract_dist, hi.speed, accel)
             self.do_set_position(hi.position_endstop + retract_dist * 1.5)
-            phoming.manual_home(self, endstops, pos, hi.second_homing_speed, True, True)
+            self._manual_home(phoming, endstops, pos, hi.second_homing_speed, gcmd)
     cmd_MANUAL_RAIL_help = "Command a manually configured rail"
     def cmd_MANUAL_RAIL(self, gcmd):
         if gcmd.get('GCODE_AXIS', None) is not None:
@@ -122,7 +130,7 @@ class ManualRail:
         home = gcmd.get_int('HOME', 0)
         if home:
             self.do_enable(1)
-            self.do_homing_move(accel=accel)
+            self.do_homing_move(accel=accel, gcmd=gcmd)
         elif gcmd.get_float('MOVE', None) is not None:
             movepos = gcmd.get_float('MOVE')
             sync = gcmd.get_int('SYNC', 1)
