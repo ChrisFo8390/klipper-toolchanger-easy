@@ -3,6 +3,7 @@
 # This module has been adapted from code written by Kevin O'Connor <kevin@koconnor.net> and Martin Hierholzer <martin@hierholzer.info>
 # Sourced from https://github.com/ben5459/Klipper_ToolChanger/blob/master/probe_multi_axis.py
 
+import inspect
 import logging
 
 direction_types = {'x+': [0, +1], 'x-': [0, -1], 'y+': [1, +1], 'y-': [1, -1],
@@ -251,11 +252,17 @@ class PrinterProbeMultiAxis:
             return gcmd.get_float("LIFT_SPEED", self.lift_speed, above=0.)
         return self.lift_speed
 
-    def _probe(self, speed, axis, sense, max_distance):
+    def _probe(self, speed, axis, sense, max_distance, gcmd=None):
         phoming = self.printer.lookup_object('homing')
         pos = self._get_target_position(axis, sense, max_distance)
         try:
-            epos = phoming.probing_move(self.mcu_probe[axis], pos, speed)
+            # Newer Kalico hands the gcode command to the probing move,
+            # Klipper and older Kalico do not take it
+            if 'gcmd' in inspect.signature(phoming.probing_move).parameters:
+                epos = phoming.probing_move(self.mcu_probe[axis], pos, speed,
+                                            gcmd)
+            else:
+                epos = phoming.probing_move(self.mcu_probe[axis], pos, speed)
         except self.printer.command_error as e:
             reason = str(e)
             if "Timeout during endstop homing" in reason:
@@ -333,7 +340,7 @@ class PrinterProbeMultiAxis:
         positions = []
         while len(positions) < sample_count:
             # Probe position
-            pos = self._probe(speed, axis, sense, max_distance)
+            pos = self._probe(speed, axis, sense, max_distance, gcmd)
             positions.append(pos)
             # Check samples tolerance
             axis_positions = [p[axis] for p in positions]
