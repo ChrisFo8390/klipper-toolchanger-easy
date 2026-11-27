@@ -46,6 +46,8 @@ Options, all optional (`./install.sh --help`):
 | `--check` | Report what is installed and whether Klipper / Kalico is clean. Changes nothing. |
 
 `KLIPPER_PATH`, `KLIPPY_ENV_PATH`, `INSTALL_PATH`, `CONFIG_PATH` can be set in the environment for other locations.
+If `INSTALL_PATH` does not exist the installer downloads this repository first, from `REPO_URL` (default: this fork)
+and `REPO_BRANCH` (default: `kalico-plugins`).
 
 To keep the repository itself updated from Mainsail use the `[update_manager]` section from the [README](README.md), with
 `origin` and `primary_branch` of what you cloned (`kalico-plugins` above). After an update of this repository that

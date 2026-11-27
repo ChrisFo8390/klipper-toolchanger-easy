@@ -126,6 +126,7 @@ cd ~/klipper-toolchanger-easy
 ```
 
 Then continue with [Installation](#installation) below for the include in `printer.cfg` and the basic configuration.
+If Moonraker should update the repository, add the `[update_manager]` entry from [Everyone](#everyone).
 
 ## Going back
 

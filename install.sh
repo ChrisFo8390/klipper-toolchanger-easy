@@ -25,8 +25,10 @@
 #   -h, --help
 #
 # Other locations: KLIPPER_PATH, KLIPPY_ENV_PATH, INSTALL_PATH, CONFIG_PATH (environment)
+# Where to download this repository from if INSTALL_PATH does not exist: REPO_URL, REPO_BRANCH
 
-REPO_URL="${REPO_URL:-https://github.com/jwellman80/klipper-toolchanger-easy.git}"
+REPO_URL="${REPO_URL:-https://github.com/ChrisFo8390/klipper-toolchanger-easy.git}"
+REPO_BRANCH="${REPO_BRANCH:-kalico-plugins}"
 KLIPPER_PATH="${KLIPPER_PATH:-${HOME}/klipper}"
 KLIPPY_ENV_PATH="${KLIPPY_ENV_PATH:-${HOME}/klippy-env}"
 CONFIG_PATH="${CONFIG_PATH:-${HOME}/printer_data/config}"
@@ -176,7 +178,7 @@ function check_download {
 
     if [ ! -d "${INSTALL_PATH}" ]; then
         echo "[DOWNLOAD] Downloading repository..."
-        if git -C "${installdirname}" clone "${REPO_URL}" "${installbasename}"; then
+        if git -C "${installdirname}" clone -b "${REPO_BRANCH}" "${REPO_URL}" "${installbasename}"; then
             chmod +x "${INSTALL_PATH}/install.sh"
             printf "[DOWNLOAD] Download complete!\n\n"
         else

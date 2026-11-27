@@ -241,6 +241,30 @@ check "install succeeds" bash -c "KLIPPER_PATH='${K}' INSTALL_PATH='${REPO}' CON
 check_not "no include is created" test -e "${C}/toolchanger/readonly-configs/toolchanger-include.cfg"
 check_not "no tool configs are copied" test -e "${C}/toolchanger/tools/example_T0.cfg"
 
+echo "== Download when the repository is not there"
+# The origin is a local repository whose default branch is main, so that only the
+# branch the installer asks for gives kalico-plugins.
+SRC="${WORK}/download-origin"; K="${WORK}/kalico-download"; C="${WORK}/kalico-download-config"
+mkdir -p "${SRC}"
+git -C "${REPO}" archive HEAD | tar -x -C "${SRC}"
+git -C "${SRC}" init -q
+git -C "${SRC}" symbolic-ref HEAD refs/heads/main
+echo main > "${SRC}/branch.txt"
+git -C "${SRC}" add -A
+git -C "${SRC}" commit -q -m main
+git -C "${SRC}" checkout -q -b kalico-plugins
+echo kalico-plugins > "${SRC}/branch.txt"
+git -C "${SRC}" commit -q -am kalico-plugins
+git -C "${SRC}" checkout -q main
+make_tree kalico "${K}"
+check "the default source is this fork, branch kalico-plugins" grep -q 'REPO_URL:-https://github.com/ChrisFo8390/klipper-toolchanger-easy.git}' "${INSTALL}"
+check "... and the branch is kalico-plugins" grep -q 'REPO_BRANCH:-kalico-plugins}' "${INSTALL}"
+check "install downloads the repository" bash -c "KLIPPER_PATH='${K}' INSTALL_PATH='${WORK}/downloaded' CONFIG_PATH='${C}' REPO_URL='file://${SRC}' bash '${INSTALL}' --no-restart --no-requirements --z-probe tap"
+check "it is the branch kalico-plugins, not the default branch of the origin" grep -qx kalico-plugins "${WORK}/downloaded/branch.txt"
+check "the modules are linked from the download" bash -c "readlink '${K}/klippy/extras/toolchanger.py' | grep -q '^${WORK}/downloaded/'"
+check "tracked files unchanged" is_clean "${K}"
+check "REPO_BRANCH selects another branch" bash -c "KLIPPER_PATH='${K}' INSTALL_PATH='${WORK}/downloaded-main' CONFIG_PATH='${C}' REPO_URL='file://${SRC}' REPO_BRANCH=main bash '${INSTALL}' --no-restart --no-requirements --z-probe none && grep -qx main '${WORK}/downloaded-main/branch.txt'"
+
 echo "== Errors"
 check "no Klipper at KLIPPER_PATH" bash -c "! KLIPPER_PATH='${WORK}/nothing' INSTALL_PATH='${REPO}' CONFIG_PATH='${WORK}/c' bash '${INSTALL}' --no-restart --no-requirements --z-probe tap"
 check "unknown option" bash -c "! bash '${INSTALL}' --bogus"
