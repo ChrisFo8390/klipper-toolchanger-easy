@@ -344,11 +344,30 @@ class KalicoToolProbeEndstop:
     def _handle_home_rails_begin(self, homing_state, rails):
         endstops = [es for rail in rails for es, name in rail.get_endstops()]
         if self.mcu_probe in endstops:
-            self.multi_probe_begin(always_restore_toolhead=True)
+            self._begin_session(getattr(homing_state, 'gcmd', None))
     def _handle_home_rails_end(self, homing_state, rails):
         endstops = [es for rail in rails for es, name in rail.get_endstops()]
         if self.mcu_probe in endstops:
-            self.multi_probe_end()
+            self._end_session(self, getattr(homing_state, 'gcmd', None))
+
+    # Newer Kalico hands a ProbingContext (the command and always_restore_toolhead)
+    # to multi_probe_begin and multi_probe_end of a probe. Older Kalico takes
+    # always_restore_toolhead for begin and nothing for end.
+    def _session_context(self, gcmd):
+        if gcmd is None:
+            gcode = self.printer.lookup_object('gcode')
+            gcmd = gcode.create_gcode_command("", "", {})
+        return probe.ProbingContext(gcmd=gcmd, always_restore_toolhead=True)
+    def _begin_session(self, gcmd):
+        if hasattr(probe, 'ProbingContext'):
+            self.multi_probe_begin(self._session_context(gcmd))
+        else:
+            self.multi_probe_begin(always_restore_toolhead=True)
+    def _end_session(self, target, gcmd=None):
+        if hasattr(probe, 'ProbingContext'):
+            target.multi_probe_end(self._session_context(gcmd))
+        else:
+            target.multi_probe_end()
 
     # The interface of Kalico's PrinterProbe, as used by bed_mesh, z_tilt,
     # QGL, ProbePointsHelper, ...
@@ -368,10 +387,10 @@ class KalicoToolProbeEndstop:
         return self._active_or_fail().run_probe(gcmd, retry_session)
     def probing_move(self, speed, gcmd):
         return self._active_or_fail().probing_move(speed, gcmd)
-    def multi_probe_begin(self, always_restore_toolhead=False):
-        return self._active_or_fail().multi_probe_begin(always_restore_toolhead)
-    def multi_probe_end(self):
-        return self._active_or_fail().multi_probe_end()
+    def multi_probe_begin(self, *args, **kwargs):
+        return self._active_or_fail().multi_probe_begin(*args, **kwargs)
+    def multi_probe_end(self, *args, **kwargs):
+        return self._active_or_fail().multi_probe_end(*args, **kwargs)
     def setup_pin(self, pin_type, pin_params):
         if pin_type != 'endstop' or pin_params['pin'] != 'z_virtual_endstop':
             raise pins.error("Probe virtual endstop only useful as endstop pin")
@@ -396,7 +415,7 @@ class KalicoToolProbeEndstop:
         if self.active_probe == tool_probe:
             return
         if self.active_probe:
-            self.active_probe.multi_probe_end()
+            self._end_session(self.active_probe)
         self.active_probe = tool_probe
         if self.active_probe:
             self.mcu_probe.set_active_probe(tool_probe.mcu_probe)
@@ -595,10 +614,10 @@ class KalicoEndstopRouter:
         return self.active_mcu.get_position_endstop()
     def probing_move(self, pos, speed, gcmd):
         return self._active_or_fail("probe").probing_move(pos, speed, gcmd)
-    def multi_probe_begin(self, *args):
-        return self._active_or_fail("start multi probe").multi_probe_begin(*args)
-    def multi_probe_end(self):
-        return self._active_or_fail("end multi probe").multi_probe_end()
+    def multi_probe_begin(self, *args, **kwargs):
+        return self._active_or_fail("start multi probe").multi_probe_begin(*args, **kwargs)
+    def multi_probe_end(self, *args, **kwargs):
+        return self._active_or_fail("end multi probe").multi_probe_end(*args, **kwargs)
     def probe_prepare(self, hmove):
         return self._active_or_fail("prepare probe").probe_prepare(hmove)
     def probe_finish(self, hmove):
